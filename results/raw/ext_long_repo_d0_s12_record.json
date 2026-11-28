@@ -1,0 +1,38 @@
+{
+  "id": "ext_long_repo_d0_s12",
+  "config": {
+    "id": "ext_long_repo_d0_s12",
+    "mode": "repo",
+    "delay": 0,
+    "seed": 12,
+    "episodes": 1500,
+    "train_freq": 1,
+    "eval_episodes": 50,
+    "eval_stale": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "network": "dense"
+  },
+  "started_utc": "2026-11-28T14:48:37+00:00",
+  "seconds_train": 7052.6,
+  "seconds_eval": 52.2,
+  "git_commit": "3ab544a16e311674e12925b444d1350cadf1f5ce",
+  "git_dirty": true,
+  "python": "3.9.25",
+  "tensorflow": "2.11.0",
+  "numpy": "1.23.5",
+  "pandas": "2.3.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "summary": {
+    "DP_staleNA": 0.055,
+    "RL_staletrain": 0.3438,
+    "naive_staleNA": 0.631,
+    "train_last50_RL": 0.3602
+  }
+}
