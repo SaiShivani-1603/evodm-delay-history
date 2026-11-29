@@ -1,0 +1,42 @@
+{
+  "id": "ext_seeds_state_d1_s15",
+  "config": {
+    "id": "ext_seeds_state_d1_s15",
+    "mode": "state",
+    "delay": 1,
+    "seed": 15,
+    "episodes": 500,
+    "train_freq": 1,
+    "eval_episodes": 50,
+    "eval_stale": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "network": "dense"
+  },
+  "started_utc": "2026-11-29T01:05:03+00:00",
+  "seconds_train": 2046.0,
+  "seconds_eval": 227.0,
+  "git_commit": "6197e731ee21f3aed69b14363f6b7cfa67ad2082",
+  "git_dirty": true,
+  "python": "3.9.25",
+  "tensorflow": "2.11.0",
+  "numpy": "1.23.5",
+  "pandas": "2.3.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "summary": {
+    "DP_staleNA": 0.0596,
+    "RL_stale0": 0.7156,
+    "RL_stale1": 0.7387,
+    "RL_stale2": 0.7167,
+    "RL_stale3": 0.7159,
+    "RL_stale4": 0.7586,
+    "naive_staleNA": 0.6172,
+    "train_last50_RL": 0.7447
+  }
+}
