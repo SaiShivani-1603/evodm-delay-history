@@ -1,0 +1,71 @@
+"""Analysis of the extension batches (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
+import glob, re, sys
+import numpy as np, pandas as pd
+from scipy import stats
+RAW = sys.argv[1] if len(sys.argv) > 1 else "results/raw"
+
+def load():
+    rows = []
+    for f in glob.glob(f"{RAW}/*_eval.csv"):
+        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds))_(\w+?)_d(\d)_s(\d+)_eval", f)
+        if not m: continue
+        batch, mode, d, s = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
+        ev = pd.read_csv(f, keep_default_na=False)
+        for (pol, ts), g in ev.groupby(["policy", "test_stale"]):
+            rows.append((batch, mode, d, s, pol, str(ts), g.fitness.mean()))
+    return pd.DataFrame(rows, columns=["batch", "mode", "delay", "seed", "policy", "test", "fit"])
+
+def ci(x):
+    n = len(x); m = x.mean(); se = x.std(ddof=1) / np.sqrt(n); t = stats.t.ppf(.975, n - 1)
+    return m, m - t * se, m + t * se, n
+
+R = load()
+def rl(batch, mode, d, test=None):
+    t = "train" if mode == "repo" else str(d if test is None else test)
+    return R[(R.batch == batch) & (R["mode"] == mode) & (R.delay == d) & (R.policy == "RL") & (R.test == t)].set_index("seed").fit
+
+def pdiff(a, b):
+    i = a.index.intersection(b.index); return ci(a.loc[i] - b.loc[i])
+fc = pd.read_csv(f"{RAW}/fixed_cycles.csv"); best = fc.iloc[0].mean_fitness
+ref = R[R.policy.isin(["naive", "DP"])].groupby("policy").fit.mean()
+print(f"references: random {ref['naive']:.3f}, exact optimum {ref['DP']:.3f}, best fixed cycle {fc.iloc[0].cycle} {best:.3f}")
+f = lambda t: "%+.3f (95%% CI %+.3f to %+.3f, n=%d)" % t
+
+if (R.batch == "ext_long").any():
+    print("\n=== E1: 1500 vs 500 training episodes (same seeds 10-14), mean fitness at matched staleness ===")
+    for mode, d in (("history", 2), ("state", 2), ("repo", 0)):
+        a, b = rl("ext_long", mode, d), rl("main", mode, d).loc[lambda x: x.index <= 14]
+        print(f"{mode:8s} d{d}: 500 ep {b.mean():.3f} | 1500 ep {a.mean():.3f} (per seed {a.round(3).tolist()}) | change {f(pdiff(a, b))}")
+    h, s = rl("ext_long", "history", 2), rl("ext_long", "state", 2)
+    print("1500-episode history - state:", f(pdiff(h, s)))
+    print("1500-episode history vs best fixed cycle (%.3f):" % best, f(ci(h - best)))
+    print("seeds where history beats the best fixed cycle:", int((h < best).sum()), "of", len(h))
+    r = rl("ext_long", "repo", 0); print("1500-episode repo agent vs best fixed cycle:", f(ci(r - best)))
+    print("\nlearning curve (mean RL fitness in 100-episode bins, training-time)")
+    for mode, d in (("history", 2), ("state", 2), ("repo", 0)):
+        cs = []
+        for fn in glob.glob(f"{RAW}/ext_long_{mode}_d{d}_s*.csv"):
+            if re.search(r"_(eval|trace|record)", fn): continue
+            c = pd.read_csv(fn); cs.append(c.RL.groupby(np.arange(len(c)) // 100).mean().values)
+        print(f"{mode:8s} d{d}:", np.round(np.mean(cs, axis=0), 3).tolist())
+
+if (R.batch == "ext_conv").any():
+    print("\n=== E2: convolutional front end, delay 2 (seeds 10-14) ===")
+    for mode in ("state", "history", "decoy"):
+        a, b = rl("ext_conv", mode, 2), rl("main", mode, 2).loc[lambda x: x.index <= 14]
+        print(f"{mode:8s}: Conv {a.mean():.3f} | Dense {b.mean():.3f} | Conv - Dense {f(pdiff(a, b))}")
+    print("Conv history - state:", f(pdiff(rl("ext_conv", "history", 2), rl("ext_conv", "state", 2))))
+    print("Conv history - decoy:", f(pdiff(rl("ext_conv", "history", 2), rl("ext_conv", "decoy", 2))))
+    print("Conv history vs best fixed cycle:", f(ci(rl("ext_conv", "history", 2) - best)))
+    print("Conv history tested at staleness 1/3 minus Conv state:",
+          f(pdiff(rl("ext_conv", "history", 2, 1), rl("ext_conv", "state", 2, 1))), "|",
+          f(pdiff(rl("ext_conv", "history", 2, 3), rl("ext_conv", "state", 2, 3))))
+
+if (R.batch == "ext_seeds").any():
+    print("\n=== E3: all 8 seeds (10-17) at delays 1 and 3 (main seeds 10-14 + extension seeds 15-17) ===")
+    for d in (1, 3):
+        v = {m: pd.concat([rl("main", m, d), rl("ext_seeds", m, d)]).sort_index() for m in ("state", "history", "decoy")}
+        print(f"delay {d}: means", {m: round(x.mean(), 3) for m, x in v.items()}, "n =", len(v["history"]))
+        print("   history - state:", f(pdiff(v["history"], v["state"])), "(threshold -0.15)")
+        print("   history - decoy:", f(pdiff(v["history"], v["decoy"])), "(threshold -0.10)")
+        print("   history vs best fixed cycle:", f(ci(v["history"] - best)))

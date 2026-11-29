@@ -1,0 +1,42 @@
+{
+  "id": "ext_conv_history_d2_s13",
+  "config": {
+    "id": "ext_conv_history_d2_s13",
+    "mode": "history",
+    "delay": 2,
+    "seed": 13,
+    "episodes": 500,
+    "train_freq": 1,
+    "eval_episodes": 50,
+    "eval_stale": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "network": "conv"
+  },
+  "started_utc": "2026-11-28T21:22:23+00:00",
+  "seconds_train": 1715.7,
+  "seconds_eval": 200.1,
+  "git_commit": "4bb4ef38daaa0db92260793c36b2dbd526d6bc73",
+  "git_dirty": true,
+  "python": "3.9.25",
+  "tensorflow": "2.11.0",
+  "numpy": "1.23.5",
+  "pandas": "2.3.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "summary": {
+    "DP_staleNA": 0.0519,
+    "RL_stale0": 0.2684,
+    "RL_stale1": 0.489,
+    "RL_stale2": 0.4652,
+    "RL_stale3": 0.4773,
+    "RL_stale4": 0.4554,
+    "naive_staleNA": 0.6248,
+    "train_last50_RL": 0.4963
+  }
+}
