@@ -1,0 +1,17 @@
+{
+  "id": "ext_noise50_decoy_d2_s13",
+  "mode": "decoy",
+  "delay": 2,
+  "seed": 13,
+  "episodes": 500,
+  "train_freq": 1,
+  "eval_episodes": 50,
+  "eval_stale": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "obs_noise": 0.5
+}

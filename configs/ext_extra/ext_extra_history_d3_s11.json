@@ -1,0 +1,17 @@
+{
+  "id": "ext_extra_history_d3_s11",
+  "mode": "history",
+  "delay": 3,
+  "seed": 11,
+  "episodes": 500,
+  "train_freq": 1,
+  "eval_episodes": 50,
+  "eval_stale": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "obs_extra": 3
+}

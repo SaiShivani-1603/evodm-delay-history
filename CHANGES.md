@@ -25,6 +25,8 @@ upstream licence file and is released under GPL-3.0. Everything not listed here 
 
 - `learner.py`, `exp.py`: optional `network="conv"` front end (Reshape plus the repository agent's two Conv1D layers) for the delayed-observation modes; default stays Dense. Test: `evodm/test/test_network_option.py`.
 - `scripts/make_extension_configs.py`: configurations for the extension experiments E1 to E3.
+- `evol_game.py`, `learner.py`, `exp.py`, `run_experiment.py`: `obs_noise` (probability a genotype reading is replaced by a random genotype when taken) and `obs_extra` (history window also holds that many drugs from before the stale reading); both default to 0, which leaves every earlier result unchanged. Tests: `evodm/test/test_noise_and_extra_history.py`.
+- `scripts/make_extension_configs2.py`: configurations for E4 to E6.
 
 ## Not changed
 The evolutionary simulator, the landscapes, the Q-learning update, the replay and exploration logic, the

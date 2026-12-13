@@ -67,6 +67,8 @@ class hyperparameters:
         self.TRAIN_INPUT = "state_vector"
         self.DELAY = 0
         self.OBS_DELAY = 0 #delayed-observation modes (delayed_state / delayed_history / delayed_decoy)
+        self.OBS_NOISE = 0.0 #probability a genotype reading is corrupted (delayed-observation modes)
+        self.OBS_EXTRA = 0 #drugs before the stale reading also given to the history agent
         self.NETWORK = "dense" #"dense" or "conv": front end for the delayed-observation modes only
         
         # Exploration settings
@@ -159,6 +161,8 @@ class DrugSelector:
                                 dense=self.hp.DENSE,
                                 delay=self.hp.DELAY, 
                                 obs_delay=self.hp.OBS_DELAY,
+                                obs_noise=self.hp.OBS_NOISE,
+                                obs_extra=self.hp.OBS_EXTRA,
                                 phenom=self.hp.PHENOM)
 
         # main model  # gets trained every step

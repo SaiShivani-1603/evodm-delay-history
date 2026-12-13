@@ -1,4 +1,4 @@
-"""Analysis of the extension batches (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
+"""Analysis of the extension batches E1-E6 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
 import glob, re, sys
 import numpy as np, pandas as pd
 from scipy import stats
@@ -7,7 +7,7 @@ RAW = sys.argv[1] if len(sys.argv) > 1 else "results/raw"
 def load():
     rows = []
     for f in glob.glob(f"{RAW}/*_eval.csv"):
-        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds))_(\w+?)_d(\d)_s(\d+)_eval", f)
+        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds|ext_noise25|ext_noise50|ext_extra))_(\w+?)_d(\d)_s(\d+)_eval", f)
         if not m: continue
         batch, mode, d, s = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
         ev = pd.read_csv(f, keep_default_na=False)
@@ -34,7 +34,8 @@ f = lambda t: "%+.3f (95%% CI %+.3f to %+.3f, n=%d)" % t
 if (R.batch == "ext_long").any():
     print("\n=== E1: 1500 vs 500 training episodes (same seeds 10-14), mean fitness at matched staleness ===")
     for mode, d in (("history", 2), ("state", 2), ("repo", 0)):
-        a, b = rl("ext_long", mode, d), rl("main", mode, d).loc[lambda x: x.index <= 14]
+        a, b = rl("ext_long", mode, d), rl("main", mode, d)
+        b = b.loc[b.index.intersection(a.index)]
         print(f"{mode:8s} d{d}: 500 ep {b.mean():.3f} | 1500 ep {a.mean():.3f} (per seed {a.round(3).tolist()}) | change {f(pdiff(a, b))}")
     h, s = rl("ext_long", "history", 2), rl("ext_long", "state", 2)
     print("1500-episode history - state:", f(pdiff(h, s)))
@@ -52,7 +53,8 @@ if (R.batch == "ext_long").any():
 if (R.batch == "ext_conv").any():
     print("\n=== E2: convolutional front end, delay 2 (seeds 10-14) ===")
     for mode in ("state", "history", "decoy"):
-        a, b = rl("ext_conv", mode, 2), rl("main", mode, 2).loc[lambda x: x.index <= 14]
+        a, b = rl("ext_conv", mode, 2), rl("main", mode, 2)
+        b = b.loc[b.index.intersection(a.index)]
         print(f"{mode:8s}: Conv {a.mean():.3f} | Dense {b.mean():.3f} | Conv - Dense {f(pdiff(a, b))}")
     print("Conv history - state:", f(pdiff(rl("ext_conv", "history", 2), rl("ext_conv", "state", 2))))
     print("Conv history - decoy:", f(pdiff(rl("ext_conv", "history", 2), rl("ext_conv", "decoy", 2))))
@@ -69,3 +71,18 @@ if (R.batch == "ext_seeds").any():
         print("   history - state:", f(pdiff(v["history"], v["state"])), "(threshold -0.15)")
         print("   history - decoy:", f(pdiff(v["history"], v["decoy"])), "(threshold -0.10)")
         print("   history vs best fixed cycle:", f(ci(v["history"] - best)))
+
+for tag, p in (("ext_noise25", 0.25), ("ext_noise50", 0.5)):
+    if (R.batch == tag).any():
+        print(f"\n=== E4: observation noise p={p}, delay 2, Dense, seeds 10-14 ===")
+        v = {m: rl(tag, m, 2) for m in ("state", "history", "decoy")}
+        for m in v:
+            print(f"{m:8s}: noisy {v[m].mean():.3f} | clean (main) {rl('main', m, 2).loc[v[m].index].mean():.3f} | noisy - clean {f(pdiff(v[m], rl('main', m, 2)))}")
+        print("history - state:", f(pdiff(v["history"], v["state"])), "| history - decoy:", f(pdiff(v["history"], v["decoy"])))
+        print("history vs best fixed cycle:", f(ci(v["history"] - best)))
+
+if (R.batch == "ext_extra").any():
+    print("\n=== E5: history agent also given drugs from before the stale reading ===")
+    for d in (2, 3):
+        a, b = rl("ext_extra", "history", d), rl("main", "history", d)
+        print(f"delay {d}: extra {a.mean():.3f} | main history {b.loc[a.index].mean():.3f} | extra - main {f(pdiff(a, b))}")

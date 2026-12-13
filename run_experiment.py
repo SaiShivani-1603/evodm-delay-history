@@ -4,7 +4,9 @@ usage: python run_experiment.py configs/main/main_history_d2_s10.json [--force]
 
 Config keys: id, mode (repo | state | history | decoy), delay, seed, episodes, train_freq,
 eval_episodes, eval_stale (list; ignored for mode repo), network (dense | conv; optional,
-default dense; delayed-observation modes only).
+default dense; delayed-observation modes only), obs_noise (probability a genotype reading is
+corrupted, default 0), obs_extra (drugs before the stale reading also given to the history/decoy
+agent, default 0).
 
 Writes, under results/raw/:
   <id>.csv          per-episode mean fitness during training (columns episode, RL, naive, DP)
@@ -55,7 +57,8 @@ def main(path, force=False):
         kw.update(train_input="state_vector", delay=delay)
     else:
         kw.update(train_input="delayed_" + mode, obs_delay=delay, delay=0,
-                  network=cfg.get("network", "dense"))
+                  network=cfg.get("network", "dense"),
+                  obs_noise=float(cfg.get("obs_noise", 0.0)), obs_extra=int(cfg.get("obs_extra", 0)))
 
     start = datetime.now(timezone.utc).isoformat(timespec="seconds")
     t0 = time.time()

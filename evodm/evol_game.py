@@ -37,7 +37,9 @@ class evol_env:
                         dense= False, cs = False, 
                         delay = 0,
                         seascapes = False,
-                        obs_delay = 0):
+                        obs_delay = 0,
+                        obs_noise = 0.0,
+                        obs_extra = 0):
         #define switch for whether to record the state vector or fitness for the learner
         self.TRAIN_INPUT = train_input
         # --- delayed-observation modes (added for the delay-history study; see CHANGES.md) ---
@@ -50,6 +52,14 @@ class evol_env:
         self.OBS_DELAY = int(obs_delay)   # delay the agent was built for: sets the drug-window length
         self.OBS_STALE = int(obs_delay)   # how stale the reading actually is; differs from OBS_DELAY only
                                           # in the mismatched-delay evaluation (see evodm/evaluate.py)
+        # obs_noise: probability that a genotype reading is corrupted when it is taken (replaced by
+        #            a uniformly random genotype). 0 = perfect readings (the main experiments).
+        # obs_extra: number of drugs given BEFORE the stale reading that the history window also
+        #            holds (window length = obs_delay + obs_extra). 0 = only drugs since the reading.
+        self.OBS_NOISE = float(obs_noise)
+        self.OBS_EXTRA = int(obs_extra)
+        self.OBS_WINDOW = self.OBS_DELAY + self.OBS_EXTRA
+        self.N_GENOTYPES = 2 ** N
         #define environmental variables
         self.update_target_counter = 0
         self.time_step = 0 #define for number of evolutionary steps counter
@@ -120,7 +130,7 @@ class evol_env:
 
         self.update_state_mem(state_vector = self.state_vector)
         if self.OBS_MODE:
-            self.state_hist = [np.array(self.state_vector).ravel().copy()]
+            self.state_hist = [self.take_reading(self.state_vector)]
             self.action_hist = []
             self.cur_obs = self.build_obs()
 
@@ -141,7 +151,7 @@ class evol_env:
         elif self.TRAIN_INPUT == "delayed_state":
             self.ENVIRONMENT_SHAPE = (2**N,)
         elif self.TRAIN_INPUT in ("delayed_history", "delayed_decoy"):
-            self.ENVIRONMENT_SHAPE = (2**N + self.OBS_DELAY * num_drugs,)
+            self.ENVIRONMENT_SHAPE = (2**N + self.OBS_WINDOW * num_drugs,)
         else:
             print("please specify state_vector, pop_size, or fitness for train_input when initializing the environment")
             return
@@ -218,7 +228,7 @@ class evol_env:
         
         self.update_state_mem(state_vector = state_vector)
         if self.OBS_MODE:
-            self.state_hist.append(np.array(state_vector).ravel().copy())
+            self.state_hist.append(self.take_reading(state_vector))
             self.action_hist.append(int(self.action))
 
         if self.NOISE_BOOL:
@@ -243,6 +253,17 @@ class evol_env:
         #done
         return
     
+    def take_reading(self, state_vector):
+        """The genotype reading stored for this time step. With probability OBS_NOISE the reading
+        is corrupted (replaced by the one-hot vector of a uniformly random genotype); the draw is
+        made once, when the reading is taken, so a stale reading is the same reading every time
+        it is looked at. With OBS_NOISE = 0 no random numbers are used."""
+        reading = np.array(state_vector).ravel().copy()
+        if self.OBS_NOISE > 0 and random.random() < self.OBS_NOISE:
+            reading = np.zeros(self.N_GENOTYPES)
+            reading[random.randrange(self.N_GENOTYPES)] = 1.0
+        return reading
+
     def build_obs(self):
         """Observation the agent gets at decision time in the delayed-observation modes.
 
@@ -254,18 +275,26 @@ class evol_env:
         k == W (training, and matched evaluation) the window holds exactly the drugs given
         since the reading. In the mismatched-delay evaluation k can differ from W: if k > W the
         oldest k - W drugs fall outside the window; if k < W the window is left-padded with zeros.
+
+        Extension (OBS_EXTRA = e > 0): the window has length W = OBS_DELAY + e and also holds up
+        to e drugs given before the reading, so it holds the last k + e drugs (clipped at the
+        start of the episode). With e = 0 the behaviour above is unchanged.
         """
         t = len(self.action_hist)
-        w = self.OBS_DELAY
+        w = self.OBS_WINDOW
         idx = max(0, t - self.OBS_STALE)
         parts = [self.state_hist[idx]]
         if self.TRAIN_INPUT in ("delayed_history", "delayed_decoy"):
             slots = np.zeros((w, self.num_drugs))
-            n_real = min(t - idx, w)  # number of drugs that fit in the window
+            if self.OBS_EXTRA == 0:
+                n_real = min(t - idx, w)  # number of drugs that fit in the window
+                real = self.action_hist[idx:t][-n_real:] if n_real > 0 else []
+            else:
+                real = self.action_hist[max(0, idx - self.OBS_EXTRA):t][-w:]
             if self.TRAIN_INPUT == "delayed_history":
-                recent = self.action_hist[idx:t][-n_real:] if n_real > 0 else []
+                recent = real
             else:  # decoy: random drugs, same count as the real window, no information
-                recent = [random.randint(1, self.num_drugs) for _ in range(n_real)]
+                recent = [random.randint(1, self.num_drugs) for _ in range(len(real))]
             for j, a in enumerate(recent):
                 slots[w - len(recent) + j, a - 1] = 1.0
             parts.append(slots.ravel())
@@ -444,7 +473,7 @@ class evol_env:
             self.state_vector[self.STARTING_GENOTYPE][0] = 1
 
         if self.OBS_MODE:
-            self.state_hist = [np.array(self.state_vector).ravel().copy()]
+            self.state_hist = [self.take_reading(self.state_vector)]
             self.action_hist = []
             self.cur_obs = self.build_obs()
 
