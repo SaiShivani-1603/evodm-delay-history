@@ -3,7 +3,8 @@
 usage: python run_experiment.py configs/main/main_history_d2_s10.json [--force]
 
 Config keys: id, mode (repo | state | history | decoy), delay, seed, episodes, train_freq,
-eval_episodes, eval_stale (list; ignored for mode repo), network (dense | conv; optional,
+eval_episodes, eval_stale (list; ignored for mode repo), landscape (mira | random; default mira),
+sigma (random landscapes only, default 0.5), network (dense | conv; optional,
 default dense; delayed-observation modes only), obs_noise (probability a genotype reading is
 corrupted, default 0), obs_extra (drugs before the stale reading also given to the history/decoy
 agent, default 0).
@@ -24,7 +25,7 @@ import pandas as pd
 import tensorflow as tf
 
 from evodm.exp import evol_deepmind
-from evodm.evaluate import per_episode, greedy_eval, reference_eval
+from evodm.evaluate import per_episode, greedy_eval, reference_eval, fixed_cycle_search
 
 MODES = ("repo", "state", "history", "decoy")
 
@@ -50,8 +51,10 @@ def main(path, force=False):
     seed = int(cfg["seed"])
     random.seed(seed); np.random.seed(seed); tf.random.set_seed(seed)
     delay = int(cfg.get("delay", 0))
+    landscape = cfg.get("landscape", "mira")   # mira (15 beta-lactam landscapes) | random (repo generator)
     kw = dict(episodes=int(cfg["episodes"]), N=int(cfg.get("N", 4)),
-              num_drugs=int(cfg.get("num_drugs", 15)), mira=True,
+              num_drugs=int(cfg.get("num_drugs", 15)), mira=(landscape == "mira"),
+              sigma=float(cfg.get("sigma", 0.5)),
               train_freq=int(cfg["train_freq"]))
     if mode == "repo":
         kw.update(train_input="state_vector", delay=delay)
@@ -89,10 +92,17 @@ def main(path, force=False):
     pd.DataFrame(trace_rows, columns=["test_stale", "episode", "action_number", "action", "genotype",
                                       "fitness"]).to_csv(f"{out}/{rid}_trace.csv", index=False)
     np.save(f"{out}/{rid}_dp_policy.npy", np.asarray(res[6]))
+    fixed_summary = {}
+    if landscape == "random":
+        # landscapes differ with every seed, so the reading-free baseline is searched on this run's landscapes
+        best_cycle, best_mean, table = fixed_cycle_search(agent.env, int(cfg.get("num_drugs", 15)))
+        pd.DataFrame(table, columns=["cycle", "n_drugs", "mean_fitness"]).to_csv(f"{out}/{rid}_fixed.csv", index=False)
+        fixed_summary = {"best_fixed_cycle": best_cycle, "best_fixed_fitness": round(best_mean, 4)}
     t_eval = time.time() - t1
 
     summary = {f"{p}_stale{s}": round(float(g.fitness.mean()), 4)
                for (p, s), g in ev.groupby(["policy", "test_stale"])}
+    summary.update(fixed_summary)
     summary["train_last50_RL"] = round(float(df.RL.values[-50:].mean()), 4)
     record = {
         "id": rid, "config": cfg, "started_utc": start,

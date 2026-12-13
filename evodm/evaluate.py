@@ -79,3 +79,34 @@ def reference_eval(agent, kind, episodes=100):
     finally:
         agent.hp.EPISODES = saved_episodes
         agent.master_memory = saved_memory
+
+
+def fixed_cycle_search(env, num_drugs, steps=20, screen_episodes=20, final_episodes=200, top=5):
+    """Best reading-free policy on THIS environment's landscapes (every single drug and every ordered
+    two-drug cycle a, b, a, b, ...). Used where the landscapes differ from run to run (random landscape
+    family), so the baseline has to be found for each landscape.
+
+    Stage 1 screens every cycle with ``screen_episodes`` episodes. Stage 2 re-evaluates the ``top``
+    cycles on fresh episodes (``final_episodes``), so the reported value is not inflated by picking
+    the luckiest cycle. Metric: mean fitness over the ``steps`` chosen steps of each episode, as for
+    the agents. Returns (best_cycle, best_mean, table of stage-2 results).
+    """
+    def run(cycle, episodes):
+        out = []
+        for _ in range(episodes):
+            env.reset()
+            env.step()                    # first step uses the default drug, as in the agents' episodes
+            fit = []
+            for t in range(steps):
+                env.action = cycle[t % len(cycle)]
+                env.step()
+                fit.append(float(np.mean(env.fitness)))
+            out.append(np.mean(fit))
+        return float(np.mean(out))
+
+    cycles = [(a,) for a in range(1, num_drugs + 1)] + \
+             [(a, b) for a in range(1, num_drugs + 1) for b in range(1, num_drugs + 1) if a != b]
+    screen = sorted(((run(c, screen_episodes), c) for c in cycles))[:top]
+    final = sorted(((run(c, final_episodes), c) for c in (c for _, c in screen)))
+    table = [("-".join(map(str, c)), len(c), m) for m, c in final]
+    return table[0][0], table[0][2], table

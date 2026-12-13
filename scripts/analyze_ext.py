@@ -1,4 +1,4 @@
-"""Analysis of the extension batches E1-E6 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
+"""Analysis of the extension batches E1-E7 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
 import glob, re, sys
 import numpy as np, pandas as pd
 from scipy import stats
@@ -7,7 +7,7 @@ RAW = sys.argv[1] if len(sys.argv) > 1 else "results/raw"
 def load():
     rows = []
     for f in glob.glob(f"{RAW}/*_eval.csv"):
-        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds|ext_noise25|ext_noise50|ext_extra))_(\w+?)_d(\d)_s(\d+)_eval", f)
+        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds|ext_noise25|ext_noise50|ext_extra|ext_random))_(\w+?)_d(\d)_s(\d+)_eval", f)
         if not m: continue
         batch, mode, d, s = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
         ev = pd.read_csv(f, keep_default_na=False)
@@ -16,7 +16,9 @@ def load():
     return pd.DataFrame(rows, columns=["batch", "mode", "delay", "seed", "policy", "test", "fit"])
 
 def ci(x):
-    n = len(x); m = x.mean(); se = x.std(ddof=1) / np.sqrt(n); t = stats.t.ppf(.975, n - 1)
+    n = len(x)
+    if n < 2: return (float(x.mean()) if n else float('nan'), float('nan'), float('nan'), n)
+    m = x.mean(); se = x.std(ddof=1) / np.sqrt(n); t = stats.t.ppf(.975, n - 1)
     return m, m - t * se, m + t * se, n
 
 R = load()
@@ -27,8 +29,8 @@ def rl(batch, mode, d, test=None):
 def pdiff(a, b):
     i = a.index.intersection(b.index); return ci(a.loc[i] - b.loc[i])
 fc = pd.read_csv(f"{RAW}/fixed_cycles.csv"); best = fc.iloc[0].mean_fitness
-ref = R[R.policy.isin(["naive", "DP"])].groupby("policy").fit.mean()
-print(f"references: random {ref['naive']:.3f}, exact optimum {ref['DP']:.3f}, best fixed cycle {fc.iloc[0].cycle} {best:.3f}")
+ref = R[R.policy.isin(["naive", "DP"]) & (R.batch == "main")].groupby("policy").fit.mean()
+print(f"Beta-lactam references: random {ref['naive']:.3f}, exact optimum {ref['DP']:.3f}, best fixed cycle {fc.iloc[0].cycle} {best:.3f}")
 f = lambda t: "%+.3f (95%% CI %+.3f to %+.3f, n=%d)" % t
 
 if (R.batch == "ext_long").any():
@@ -86,3 +88,19 @@ if (R.batch == "ext_extra").any():
     for d in (2, 3):
         a, b = rl("ext_extra", "history", d), rl("main", "history", d)
         print(f"delay {d}: extra {a.mean():.3f} | main history {b.loc[a.index].mean():.3f} | extra - main {f(pdiff(a, b))}")
+
+if (R.batch == "ext_random").any():
+    import json
+    print("\n=== E7: second landscape family (random correlated landscapes, new for every seed), delay 2, Dense, 500 episodes ===")
+    rr = R[R.batch == "ext_random"]
+    naive = rr[rr.policy == "naive"].groupby("seed").fit.mean(); dp = rr[rr.policy == "DP"].groupby("seed").fit.mean()
+    fixed = pd.Series({int(f.split("_s")[-1].split("_")[0]): json.load(open(f))["summary"]["best_fixed_fitness"]
+                       for f in glob.glob(f"{RAW}/ext_random_state_d0_s*_record.json")}).sort_index()
+    print(f"per-landscape references (means over seeds): random {naive.mean():.3f}, exact optimum {dp.mean():.3f}, best fixed cycle {fixed.mean():.3f}")
+    v = {(m, d): rl("ext_random", m, d) for m, d in (("state", 0), ("state", 2), ("history", 2), ("decoy", 2))}
+    for (m, d), x in v.items():
+        print(f"{m:8s} d{d}: mean {x.mean():.3f}  per seed {x.round(3).tolist()}")
+    print("history - state:", f(pdiff(v[("history", 2)], v[("state", 2)])), "(same landscapes, paired by seed)")
+    print("history - decoy:", f(pdiff(v[("history", 2)], v[("decoy", 2)])))
+    print("history vs the best fixed cycle on each run's own landscapes:", f(ci(v[("history", 2)] - fixed.reindex(v[("history", 2)].index))))
+    print("history vs random on each landscape:", f(ci(v[("history", 2)] - naive.reindex(v[("history", 2)].index))))

@@ -1,0 +1,243 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 9ea3a3e..b57a9df 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -27,6 +27,7 @@ upstream licence file and is released under GPL-3.0. Everything not listed here
+ - `scripts/make_extension_configs.py`: configurations for the extension experiments E1 to E3.
+ - `evol_game.py`, `learner.py`, `exp.py`, `run_experiment.py`: `obs_noise` (probability a genotype reading is replaced by a random genotype when taken) and `obs_extra` (history window also holds that many drugs from before the stale reading); both default to 0, which leaves every earlier result unchanged. Tests: `evodm/test/test_noise_and_extra_history.py`.
+ - `scripts/make_extension_configs2.py`: configurations for E4 to E6.
++- `run_experiment.py`, `evaluate.py`: `landscape` (mira | random) and `sigma` options, and `fixed_cycle_search` (best reading-free cycle on a run's own landscapes). Defaults leave the earlier runs unchanged. Test: `evodm/test/test_random_landscape.py`.
+ 
+ ## Not changed
+ The evolutionary simulator, the landscapes, the Q-learning update, the replay and exploration logic, the
+diff --git a/DESIGN_FREEZE.md b/DESIGN_FREEZE.md
+index 119edde..8e8380f 100644
+--- a/DESIGN_FREEZE.md
++++ b/DESIGN_FREEZE.md
+@@ -85,7 +85,15 @@ hypotheses are unchanged. Configurations: scripts/make_extension_configs2.py.
+ - E6, more seeds (configs/ext_long_more, ext_conv_more): seeds 15 to 17 for E1 (1500 episodes) and E2
+   (Conv1D), so each has 8 seeds. Expected before running: the E1 and E2 conclusions hold; if the
+   intervals change the conclusions, that is reported.
+-- E7, second landscape family: designed separately (randomly generated landscapes from the repository's
+-  own generator); to be added to this file before it is run.
++- E7, second landscape family (configs/ext_random): 15 randomly generated, correlated landscapes from the
++  repository's own generator (N = 4, sigma 0.5, fitness scaled to 0-1), generated afresh for every seed, so
++  seed s uses the same landscapes for every agent type. Stale-only, history and decoy agents at delay 2,
++  plus a stale-only agent with no delay as the no-delay reference, Dense, 500 episodes, seeds 10 to 14. The
++  random-drug reference and the exact optimum are computed for each run's own landscapes, and the best
++  reading-free cycle is searched on them (every single drug and ordered two-drug cycle, 20 screening
++  episodes each, then the best five re-evaluated on 200 fresh episodes). Expected before running: the
++  ordering history < stale-only and history < decoy holds on this family too, with an effect of similar
++  size. A pilot (one seed, 150 episodes) was run only to check that the pipeline works and that there is
++  headroom (random 0.655, exact optimum 0.269, best cycle 0.355); it is not part of the results.
+ Compute estimate: E4 about 13 h, E5 about 4 h, E6 about 16 h (compute-hours; roughly a quarter of that
+ in wall-clock time with four runs in parallel).
+diff --git a/evodm/evaluate.py b/evodm/evaluate.py
+index 720bf96..a880ef0 100644
+--- a/evodm/evaluate.py
++++ b/evodm/evaluate.py
+@@ -79,3 +79,34 @@ def reference_eval(agent, kind, episodes=100):
+     finally:
+         agent.hp.EPISODES = saved_episodes
+         agent.master_memory = saved_memory
++
++
++def fixed_cycle_search(env, num_drugs, steps=20, screen_episodes=20, final_episodes=200, top=5):
++    """Best reading-free policy on THIS environment's landscapes (every single drug and every ordered
++    two-drug cycle a, b, a, b, ...). Used where the landscapes differ from run to run (random landscape
++    family), so the baseline has to be found for each landscape.
++
++    Stage 1 screens every cycle with ``screen_episodes`` episodes. Stage 2 re-evaluates the ``top``
++    cycles on fresh episodes (``final_episodes``), so the reported value is not inflated by picking
++    the luckiest cycle. Metric: mean fitness over the ``steps`` chosen steps of each episode, as for
++    the agents. Returns (best_cycle, best_mean, table of stage-2 results).
++    """
++    def run(cycle, episodes):
++        out = []
++        for _ in range(episodes):
++            env.reset()
++            env.step()                    # first step uses the default drug, as in the agents' episodes
++            fit = []
++            for t in range(steps):
++                env.action = cycle[t % len(cycle)]
++                env.step()
++                fit.append(float(np.mean(env.fitness)))
++            out.append(np.mean(fit))
++        return float(np.mean(out))
++
++    cycles = [(a,) for a in range(1, num_drugs + 1)] + \
++             [(a, b) for a in range(1, num_drugs + 1) for b in range(1, num_drugs + 1) if a != b]
++    screen = sorted(((run(c, screen_episodes), c) for c in cycles))[:top]
++    final = sorted(((run(c, final_episodes), c) for c in (c for _, c in screen)))
++    table = [("-".join(map(str, c)), len(c), m) for m, c in final]
++    return table[0][0], table[0][2], table
+diff --git a/evodm/test/test_random_landscape.py b/evodm/test/test_random_landscape.py
+new file mode 100644
+index 0000000..dcddcce
+--- /dev/null
++++ b/evodm/test/test_random_landscape.py
+@@ -0,0 +1,24 @@
++"""Second landscape family: the best reading-free cycle is searched on the run's own landscapes."""
++import random
++import numpy as np
++from evodm import evol_env
++from evodm.evaluate import fixed_cycle_search
++
++
++def test_fixed_cycle_search_on_random_landscapes():
++    random.seed(0); np.random.seed(0)
++    env = evol_env(N=4, num_drugs=4, sigma=0.5, train_input="delayed_state", obs_delay=0,
++                   add_noise=False, normalize_drugs=True)
++    cycle, best, table = fixed_cycle_search(env, 4, screen_episodes=3, final_episodes=10, top=3)
++    assert cycle == table[0][0] and best == table[0][2]
++    assert len(table) == 3 and all(0.0 <= m <= 1.0 for _, _, m in table)
++    assert [m for _, _, m in table] == sorted(m for _, _, m in table)
++    assert all(1 <= len(c.split("-")) <= 2 for c, _, _ in table)
++
++
++def test_same_seed_gives_the_same_random_landscapes():
++    def drugs(seed):
++        random.seed(seed); np.random.seed(seed)
++        return np.array(evol_env(N=4, num_drugs=4, sigma=0.5, train_input="delayed_state", obs_delay=0,
++                                 add_noise=False, normalize_drugs=True).drugs)
++    assert np.allclose(drugs(5), drugs(5)) and not np.allclose(drugs(5), drugs(6))
+diff --git a/run_experiment.py b/run_experiment.py
+index 4151519..9718910 100644
+--- a/run_experiment.py
++++ b/run_experiment.py
+@@ -3,7 +3,8 @@
+ usage: python run_experiment.py configs/main/main_history_d2_s10.json [--force]
+ 
+ Config keys: id, mode (repo | state | history | decoy), delay, seed, episodes, train_freq,
+-eval_episodes, eval_stale (list; ignored for mode repo), network (dense | conv; optional,
++eval_episodes, eval_stale (list; ignored for mode repo), landscape (mira | random; default mira),
++sigma (random landscapes only, default 0.5), network (dense | conv; optional,
+ default dense; delayed-observation modes only), obs_noise (probability a genotype reading is
+ corrupted, default 0), obs_extra (drugs before the stale reading also given to the history/decoy
+ agent, default 0).
+@@ -24,7 +25,7 @@ import pandas as pd
+ import tensorflow as tf
+ 
+ from evodm.exp import evol_deepmind
+-from evodm.evaluate import per_episode, greedy_eval, reference_eval
++from evodm.evaluate import per_episode, greedy_eval, reference_eval, fixed_cycle_search
+ 
+ MODES = ("repo", "state", "history", "decoy")
+ 
+@@ -50,8 +51,10 @@ def main(path, force=False):
+     seed = int(cfg["seed"])
+     random.seed(seed); np.random.seed(seed); tf.random.set_seed(seed)
+     delay = int(cfg.get("delay", 0))
++    landscape = cfg.get("landscape", "mira")   # mira (15 beta-lactam landscapes) | random (repo generator)
+     kw = dict(episodes=int(cfg["episodes"]), N=int(cfg.get("N", 4)),
+-              num_drugs=int(cfg.get("num_drugs", 15)), mira=True,
++              num_drugs=int(cfg.get("num_drugs", 15)), mira=(landscape == "mira"),
++              sigma=float(cfg.get("sigma", 0.5)),
+               train_freq=int(cfg["train_freq"]))
+     if mode == "repo":
+         kw.update(train_input="state_vector", delay=delay)
+@@ -89,10 +92,17 @@ def main(path, force=False):
+     pd.DataFrame(trace_rows, columns=["test_stale", "episode", "action_number", "action", "genotype",
+                                       "fitness"]).to_csv(f"{out}/{rid}_trace.csv", index=False)
+     np.save(f"{out}/{rid}_dp_policy.npy", np.asarray(res[6]))
++    fixed_summary = {}
++    if landscape == "random":
++        # landscapes differ with every seed, so the reading-free baseline is searched on this run's landscapes
++        best_cycle, best_mean, table = fixed_cycle_search(agent.env, int(cfg.get("num_drugs", 15)))
++        pd.DataFrame(table, columns=["cycle", "n_drugs", "mean_fitness"]).to_csv(f"{out}/{rid}_fixed.csv", index=False)
++        fixed_summary = {"best_fixed_cycle": best_cycle, "best_fixed_fitness": round(best_mean, 4)}
+     t_eval = time.time() - t1
+ 
+     summary = {f"{p}_stale{s}": round(float(g.fitness.mean()), 4)
+                for (p, s), g in ev.groupby(["policy", "test_stale"])}
++    summary.update(fixed_summary)
+     summary["train_last50_RL"] = round(float(df.RL.values[-50:].mean()), 4)
+     record = {
+         "id": rid, "config": cfg, "started_utc": start,
+diff --git a/scripts/analyze_ext.py b/scripts/analyze_ext.py
+index e6a1041..36bbb45 100644
+--- a/scripts/analyze_ext.py
++++ b/scripts/analyze_ext.py
+@@ -1,4 +1,4 @@
+-"""Analysis of the extension batches E1-E6 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
++"""Analysis of the extension batches E1-E7 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
+ import glob, re, sys
+ import numpy as np, pandas as pd
+ from scipy import stats
+@@ -7,7 +7,7 @@ RAW = sys.argv[1] if len(sys.argv) > 1 else "results/raw"
+ def load():
+     rows = []
+     for f in glob.glob(f"{RAW}/*_eval.csv"):
+-        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds|ext_noise25|ext_noise50|ext_extra))_(\w+?)_d(\d)_s(\d+)_eval", f)
++        m = re.search(r"/((?:main|ext_long|ext_conv|ext_seeds|ext_noise25|ext_noise50|ext_extra|ext_random))_(\w+?)_d(\d)_s(\d+)_eval", f)
+         if not m: continue
+         batch, mode, d, s = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
+         ev = pd.read_csv(f, keep_default_na=False)
+@@ -16,7 +16,9 @@ def load():
+     return pd.DataFrame(rows, columns=["batch", "mode", "delay", "seed", "policy", "test", "fit"])
+ 
+ def ci(x):
+-    n = len(x); m = x.mean(); se = x.std(ddof=1) / np.sqrt(n); t = stats.t.ppf(.975, n - 1)
++    n = len(x)
++    if n < 2: return (float(x.mean()) if n else float('nan'), float('nan'), float('nan'), n)
++    m = x.mean(); se = x.std(ddof=1) / np.sqrt(n); t = stats.t.ppf(.975, n - 1)
+     return m, m - t * se, m + t * se, n
+ 
+ R = load()
+@@ -27,8 +29,8 @@ def rl(batch, mode, d, test=None):
+ def pdiff(a, b):
+     i = a.index.intersection(b.index); return ci(a.loc[i] - b.loc[i])
+ fc = pd.read_csv(f"{RAW}/fixed_cycles.csv"); best = fc.iloc[0].mean_fitness
+-ref = R[R.policy.isin(["naive", "DP"])].groupby("policy").fit.mean()
+-print(f"references: random {ref['naive']:.3f}, exact optimum {ref['DP']:.3f}, best fixed cycle {fc.iloc[0].cycle} {best:.3f}")
++ref = R[R.policy.isin(["naive", "DP"]) & (R.batch == "main")].groupby("policy").fit.mean()
++print(f"Beta-lactam references: random {ref['naive']:.3f}, exact optimum {ref['DP']:.3f}, best fixed cycle {fc.iloc[0].cycle} {best:.3f}")
+ f = lambda t: "%+.3f (95%% CI %+.3f to %+.3f, n=%d)" % t
+ 
+ if (R.batch == "ext_long").any():
+@@ -86,3 +88,19 @@ if (R.batch == "ext_extra").any():
+     for d in (2, 3):
+         a, b = rl("ext_extra", "history", d), rl("main", "history", d)
+         print(f"delay {d}: extra {a.mean():.3f} | main history {b.loc[a.index].mean():.3f} | extra - main {f(pdiff(a, b))}")
++
++if (R.batch == "ext_random").any():
++    import json
++    print("\n=== E7: second landscape family (random correlated landscapes, new for every seed), delay 2, Dense, 500 episodes ===")
++    rr = R[R.batch == "ext_random"]
++    naive = rr[rr.policy == "naive"].groupby("seed").fit.mean(); dp = rr[rr.policy == "DP"].groupby("seed").fit.mean()
++    fixed = pd.Series({int(f.split("_s")[-1].split("_")[0]): json.load(open(f))["summary"]["best_fixed_fitness"]
++                       for f in glob.glob(f"{RAW}/ext_random_state_d0_s*_record.json")}).sort_index()
++    print(f"per-landscape references (means over seeds): random {naive.mean():.3f}, exact optimum {dp.mean():.3f}, best fixed cycle {fixed.mean():.3f}")
++    v = {(m, d): rl("ext_random", m, d) for m, d in (("state", 0), ("state", 2), ("history", 2), ("decoy", 2))}
++    for (m, d), x in v.items():
++        print(f"{m:8s} d{d}: mean {x.mean():.3f}  per seed {x.round(3).tolist()}")
++    print("history - state:", f(pdiff(v[("history", 2)], v[("state", 2)])), "(same landscapes, paired by seed)")
++    print("history - decoy:", f(pdiff(v[("history", 2)], v[("decoy", 2)])))
++    print("history vs the best fixed cycle on each run's own landscapes:", f(ci(v[("history", 2)] - fixed.reindex(v[("history", 2)].index))))
++    print("history vs random on each landscape:", f(ci(v[("history", 2)] - naive.reindex(v[("history", 2)].index))))
+diff --git a/scripts/make_extension_configs2.py b/scripts/make_extension_configs2.py
+index 96a69e2..631d0bb 100644
+--- a/scripts/make_extension_configs2.py
++++ b/scripts/make_extension_configs2.py
+@@ -8,6 +8,11 @@ Exploratory, added after the main batch and extensions E1-E3 had been analysed (
+                                           (delay 2 + 2 extra, delay 3 + 3 extra), seeds 10-14
+   configs/ext_long_more/              E6a seeds 15-17 for E1 (1500 episodes), so E1 has 8 seeds
+   configs/ext_conv_more/              E6b seeds 15-17 for E2 (Conv1D), so E2 has 8 seeds
++  configs/ext_random/                 E7  second landscape family: 15 randomly generated, correlated landscapes
++                                          (the repository's own generator, sigma 0.5), new landscapes for every
++                                          seed. Stale-only / history / decoy at delay 2 and a stale-only agent
++                                          with no delay (reference), seeds 10-14. The best reading-free cycle is
++                                          searched on each run's own landscapes.
+ All other settings are identical to the main batch (Dense unless stated, train_freq 1, 50 evaluation episodes).
+ """
+ import json, os
+@@ -31,5 +36,8 @@ for s in range(15, 18):
+         write("configs/ext_long_more", f"ext_long_{mode}_d{d}_s{s}", mode, d, s, episodes=1500)
+     for mode in ("state", "history", "decoy"):
+         write("configs/ext_conv_more", f"ext_conv_{mode}_d2_s{s}", mode, 2, s, network="conv")
+-for f in ("ext_noise25", "ext_noise50", "ext_extra", "ext_long_more", "ext_conv_more"):
++for s in range(10, 15):
++    for mode, d in (("state", 0), ("state", 2), ("history", 2), ("decoy", 2)):
++        write("configs/ext_random", f"ext_random_{mode}_d{d}_s{s}", mode, d, s, landscape="random", sigma=0.5)
++for f in ("ext_random", "ext_noise25", "ext_noise50", "ext_extra", "ext_long_more", "ext_conv_more"):
+     print(f, len(os.listdir(f"configs/{f}")), "configs")

@@ -85,7 +85,15 @@ hypotheses are unchanged. Configurations: scripts/make_extension_configs2.py.
 - E6, more seeds (configs/ext_long_more, ext_conv_more): seeds 15 to 17 for E1 (1500 episodes) and E2
   (Conv1D), so each has 8 seeds. Expected before running: the E1 and E2 conclusions hold; if the
   intervals change the conclusions, that is reported.
-- E7, second landscape family: designed separately (randomly generated landscapes from the repository's
-  own generator); to be added to this file before it is run.
+- E7, second landscape family (configs/ext_random): 15 randomly generated, correlated landscapes from the
+  repository's own generator (N = 4, sigma 0.5, fitness scaled to 0-1), generated afresh for every seed, so
+  seed s uses the same landscapes for every agent type. Stale-only, history and decoy agents at delay 2,
+  plus a stale-only agent with no delay as the no-delay reference, Dense, 500 episodes, seeds 10 to 14. The
+  random-drug reference and the exact optimum are computed for each run's own landscapes, and the best
+  reading-free cycle is searched on them (every single drug and ordered two-drug cycle, 20 screening
+  episodes each, then the best five re-evaluated on 200 fresh episodes). Expected before running: the
+  ordering history < stale-only and history < decoy holds on this family too, with an effect of similar
+  size. A pilot (one seed, 150 episodes) was run only to check that the pipeline works and that there is
+  headroom (random 0.655, exact optimum 0.269, best cycle 0.355); it is not part of the results.
 Compute estimate: E4 about 13 h, E5 about 4 h, E6 about 16 h (compute-hours; roughly a quarter of that
 in wall-clock time with four runs in parallel).
