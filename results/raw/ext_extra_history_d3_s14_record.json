@@ -1,0 +1,42 @@
+{
+  "id": "ext_extra_history_d3_s14",
+  "config": {
+    "id": "ext_extra_history_d3_s14",
+    "mode": "history",
+    "delay": 3,
+    "seed": 14,
+    "episodes": 500,
+    "train_freq": 1,
+    "eval_episodes": 50,
+    "eval_stale": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "obs_extra": 3
+  },
+  "started_utc": "2026-12-14T02:01:42+00:00",
+  "seconds_train": 921.4,
+  "seconds_eval": 125.1,
+  "git_commit": "ba0dae88487701b7aafcff307d125e792d839c3b",
+  "git_dirty": true,
+  "python": "3.9.25",
+  "tensorflow": "2.11.0",
+  "numpy": "1.23.5",
+  "pandas": "2.3.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "summary": {
+    "DP_staleNA": 0.0481,
+    "RL_stale0": 0.4266,
+    "RL_stale1": 0.4234,
+    "RL_stale2": 0.4239,
+    "RL_stale3": 0.4175,
+    "RL_stale4": 0.4195,
+    "naive_staleNA": 0.6436,
+    "train_last50_RL": 0.4225
+  }
+}
