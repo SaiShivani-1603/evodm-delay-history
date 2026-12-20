@@ -1,4 +1,4 @@
-"""Analysis of the extension batches E1-E7 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
+"""Analysis of the extension batches E1-E8 (exploratory). Usage: python scripts/analyze_ext.py [results/raw]"""
 import glob, re, sys
 import numpy as np, pandas as pd
 from scipy import stats
@@ -34,7 +34,7 @@ print(f"Beta-lactam references: random {ref['naive']:.3f}, exact optimum {ref['D
 f = lambda t: "%+.3f (95%% CI %+.3f to %+.3f, n=%d)" % t
 
 if (R.batch == "ext_long").any():
-    print("\n=== E1: 1500 vs 500 training episodes (same seeds 10-14), mean fitness at matched staleness ===")
+    print("\n=== E1: 1500 vs 500 training episodes (same seeds, 10-17 after the E6 top-up), mean fitness at matched staleness ===")
     for mode, d in (("history", 2), ("state", 2), ("repo", 0)):
         a, b = rl("ext_long", mode, d), rl("main", mode, d)
         b = b.loc[b.index.intersection(a.index)]
@@ -53,7 +53,7 @@ if (R.batch == "ext_long").any():
         print(f"{mode:8s} d{d}:", np.round(np.mean(cs, axis=0), 3).tolist())
 
 if (R.batch == "ext_conv").any():
-    print("\n=== E2: convolutional front end, delay 2 (seeds 10-14) ===")
+    print("\n=== E2: convolutional front end, delay 2 (seeds 10-17 after the E6 top-up) ===")
     for mode in ("state", "history", "decoy"):
         a, b = rl("ext_conv", mode, 2), rl("main", mode, 2)
         b = b.loc[b.index.intersection(a.index)]
