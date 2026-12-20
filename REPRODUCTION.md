@@ -49,7 +49,7 @@ Setting reproduced: 15 beta-lactam landscapes (`mira=True`), N = 4 (16 genotypes
 
 1. **Fewer episodes (200 against 500).** All five seeds are still improving at episode 200, so the 65% figure probably understates the converged agent. Untested until the planned 500-episode run of the same agent.
 2. **Fewer replicates (5 against 100).** Wide intervals; claims limited to this scale.
-3. **Training frequency.** The repo's `evol_deepmind` defaults to `train_freq=100`, which gives about 100 weight updates in total. At 500 episodes, seed 0 this agent scores 0.724 against random 0.626, i.e. worse than random. Using `train_freq=1` fixes it (0.224). The paper's main text does not state the training frequency, so I do not know which setting the authors used.
+3. **Training frequency.** The repo's `evol_deepmind` defaults to `train_freq=100`, which gives about 100 weight updates in total. At 500 episodes, seed 0 this agent scores 0.724 against random 0.625, i.e. worse than random. Using `train_freq=1` fixes it (0.224). The paper's main text does not state the training frequency, so I do not know which setting the authors used.
 4. **Metric.** I score the last 50 training episodes, which are near-greedy because epsilon decays to its minimum. The paper's evaluation protocol is not fully described in the text I could read.
 5. **Software and platform.** I run Python 3.9.25 and TensorFlow 2.11 on Apple silicon. The repository's profiling file was produced on Windows with Python 3.9, so platform differences are possible.
 6. **Seeds.** Python, NumPy and TensorFlow seeds are fixed per run. Repeated runs can still differ slightly, which is expected.

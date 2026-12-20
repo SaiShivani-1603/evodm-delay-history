@@ -11,7 +11,7 @@ for f in glob.glob(f"{RAW}/main_*_eval.csv"):
     for (pol, ts), g in ev.groupby(["policy", "test_stale"]):
         rows.append((mode, d, s, pol, str(ts), g.fitness.mean()))
 R = pd.DataFrame(rows, columns=["mode", "delay", "seed", "policy", "test", "fit"])
-R.to_csv("/home/claude/work/analysis/per_run_eval.csv", index=False)
+R.to_csv("results/per_run_eval.csv", index=False)
 
 def rl(mode, d, test=None, seeds=None):
     t = str(d) if test is None else str(test)
