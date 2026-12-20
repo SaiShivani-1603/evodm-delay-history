@@ -97,3 +97,16 @@ hypotheses are unchanged. Configurations: scripts/make_extension_configs2.py.
   headroom (random 0.655, exact optimum 0.269, best cycle 0.355); it is not part of the results.
 Compute estimate: E4 about 13 h, E5 about 4 h, E6 about 16 h (compute-hours; roughly a quarter of that
 in wall-clock time with four runs in parallel).
+
+## Third round of extensions (20 December)
+Decided after the main batch and E1 to E7 had been analysed. Exploratory; the frozen hypotheses are
+unchanged. Configuration: scripts/make_extension_configs3.py.
+- E8, the repository's own delay option (configs/ext_repo_delay): the repository's agent with its `delay`
+  setting (training tuples shifted, acting on the true current genotype) at delays 1, 2 and 3, Dense/Conv1D
+  as in the repository default, 500 episodes, train_freq 1, seeds 10 to 14, for comparison with the
+  true-delay agents and with the original study's reported fall in performance at delays above 1.
+  Expected before running: performance at delays 2 and 3 clearly worse than the no-delay repository agent
+  (0.275). I do not know whether it falls to the level of random drug choice, because this agent still acts
+  on the true current genotype, so it could do better than the stale-only true-delay agent; no ordering is
+  predicted.
+Compute estimate: 15 runs, about 3 to 4 hours wall-clock with four runs in parallel.
