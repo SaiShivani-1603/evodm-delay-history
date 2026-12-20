@@ -40,6 +40,8 @@ python -m pytest evodm/test -q --deselect evodm/test/test_evol_game.py::test_ini
 `environment.yml` was exported on macOS; `requirements-frozen.txt` lists the pinned pip packages for other platforms. 
 `ENVIRONMENT.txt` records the software and hardware versions of the runs.
 
+One inherited test, `test_init_dense`, already fails in the original upstream code (commit `d975114`) and is deselected; the other 140 tests pass.
+
 ## Quick path: reproduce every table, number and figure from the committed raw results (a few minutes)
 
 All raw results are in `results/raw/`, so nothing has to be retrained to check the paper's numbers.
@@ -104,6 +106,8 @@ python -m pytest evodm/test -q --deselect evodm/test/test_evol_game.py::test_ini
 
 `environment.yml` was exported on macOS; `requirements-frozen.txt` lists the pinned pip packages for other platforms. 
 `ENVIRONMENT.txt` records the software and hardware versions of the runs.
+
+One inherited test, `test_init_dense`, already fails in the original upstream code (commit `d975114`) and is deselected; the other 140 tests pass.
 
 ## Quick path: reproduce every table, number and figure from the committed raw results (a few minutes)
 
