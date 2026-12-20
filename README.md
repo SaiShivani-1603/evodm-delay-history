@@ -15,17 +15,25 @@ Three agents are compared on the empirical 16-genotype, 15 beta-lactam *E. coli*
 Author: Sai Shivani Balamurugan (CID 06084042). 
 The paper itself is not part of this repository.
 
+## Coursework task and source
+
+**Task.** BIOE70077 Reinforcement Learning for Bioengineers (Imperial College London): an individual research paper that builds on a published reinforcement learning paper, together with the code, configurations and raw results needed to check and reproduce it.
+
+**Source paper.** D. T. Weaver, E. S. King, J. Maltas and J. G. Scott, PNAS 121(16), e2303165121 (2024). 
+**Source repository.** <https://github.com/DavisWeaver/evo_dm>, built from commit `d975114`. 
+**This repository.** <https://github.com/SaiShivani-1603/evodm-delay-history>, branch `delay-history`. The version submitted with the paper is the tag `submission`; the hypotheses were frozen at the tag `design-freeze`.
+
 ## What is inherited and what is new
 
 * **Inherited (GPL-3.0):** the `evodm` package from <https://github.com/DavisWeaver/evo_dm> (Davis Weaver and Jeff Maltas), commit `d975114`: the evolutionary simulator, the exact dynamic-programming solver and the original DQN agent.
 * **New in this repository:** the true observation delay and the three observation modes, the greedy evaluation phase, the experiment runner `run_experiment.py`, all configuration files in `configs/`, all analysis and figure scripts in `scripts/`, the tests added in `evodm/test/`, and the documentation. 
   Every change to an inherited file is listed in [`CHANGES.md`](CHANGES.md).
 * **Frozen design:** the hypotheses, metrics and thresholds were written down before the main runs in [`DESIGN_FREEZE.md`](DESIGN_FREEZE.md) (tag `design-freeze`).
-* **AI assistance:** most of the code changes, scripts, tests and documentation were written with Claude (Anthropic) under the author's direction. The paper's generative-AI statement gives the details.
+* **AI assistance:** most of the code changes and tests were written with Claude (Anthropic) under the author's direction. The paper's generative-AI statement gives the details.
 
 ## Setup
 
-Tested on macOS (Apple M1, 8 GB RAM, CPU only) with Python 3.9.25 and TensorFlow 2.11.
+Tested on macOS (Apple M1, 8 GB RAM, CPU only) with Python 3.9.25 and TensorFlow 2.11. All package versions are pinned in `environment.yml`. No external data is needed: the landscapes are part of the `evodm` package.
 
 ```
 git clone https://github.com/SaiShivani-1603/evodm-delay-history.git
@@ -47,74 +55,7 @@ One inherited test, `test_init_dense`, already fails in the original upstream co
 All raw results are in `results/raw/`, so nothing has to be retrained to check the paper's numbers.
 
 ```
-python scripts/fixed_cycles.py            # exhaustive reading-free fixed-cycle baseline (C3)
-python scripts/analyze.py                 # main batch: Table I, Table II, mismatch results (H1-H3)
-python scripts/mechanism.py               # drug-switch analysis (C4)
-python scripts/analyze_ext.py             # extensions E1-E7 (Table III)
-python scripts/analyze_e8.py              # E8: the repository's own delay option
-mkdir -p figures
-python scripts/make_figures.py results/raw figures      # Figs 1, 3, 4, 5, 6 and figure_numbers.json
-python scripts/fig2_headline.py results/raw figures     # Fig 2
-python scripts/fig7_episodes.py results/raw figures     # Fig 7
-```
-
-The figures are written as vector PDFs (and PNG previews) to `figures/`; the committed copies in `figures/` were produced by these commands.
-
-## Full path: rerun the experiments
-
-One run trains for 500 episodes and takes about 26 minutes on the laptop above when run alone. The 64-run main
-
-cat > README.md <<'EOF'
-# Action-history augmentation for delayed genotype readings in RL-guided antibiotic cycling
-
-Code, configurations and raw results for the BIOE70077 (Reinforcement Learning for Bioengineers, Imperial College London) research paper. 
-The paper asks one question: when the genotype reading that a DQN agent receives is `d` steps old, does giving the agent the drugs administered since that reading restore performance?
-
-Three agents are compared on the empirical 16-genotype, 15 beta-lactam *E. coli* landscapes of Mira et al. (2015), inside the `evo_dm` simulator of Weaver et al. (PNAS 121(16), e2303165121, 2024):
-
-| mode | what the network sees |
-|---|---|
-| `state` | the stale genotype reading only |
-| `history` | the stale reading plus the drugs given since that reading |
-| `decoy` | the stale reading plus random drugs (same input size as `history`) |
-| `repo` | the repository's own agent (Conv1D, true current genotype); used for the no-delay reference and experiment E8 |
-
-Author: Sai Shivani Balamurugan (CID 06084042). 
-The paper itself is not part of this repository.
-
-## What is inherited and what is new
-
-* **Inherited (GPL-3.0):** the `evodm` package from <https://github.com/DavisWeaver/evo_dm> (Davis Weaver and Jeff Maltas), commit `d975114`: the evolutionary simulator, the exact dynamic-programming solver and the original DQN agent.
-* **New in this repository:** the true observation delay and the three observation modes, the greedy evaluation phase, the experiment runner `run_experiment.py`, all configuration files in `configs/`, all analysis and figure scripts in `scripts/`, the tests added in `evodm/test/`, and the documentation. 
-  Every change to an inherited file is listed in [`CHANGES.md`](CHANGES.md).
-* **Frozen design:** the hypotheses, metrics and thresholds were written down before the main runs in [`DESIGN_FREEZE.md`](DESIGN_FREEZE.md) (tag `design-freeze`).
-* **AI assistance:** most of the code changes, scripts, tests and documentation were written with Claude (Anthropic) under the author's direction. The paper's generative-AI statement gives the details.
-
-## Setup
-
-Tested on macOS (Apple M1, 8 GB RAM, CPU only) with Python 3.9.25 and TensorFlow 2.11.
-
-```
-git clone https://github.com/SaiShivani-1603/evodm-delay-history.git
-cd evodm-delay-history
-git checkout submission            # the version submitted with the paper
-conda env create -f environment.yml
-conda activate antibio
-python -m pip install -e .
-python -m pytest evodm/test -q --deselect evodm/test/test_evol_game.py::test_init_dense
-```
-
-`environment.yml` was exported on macOS; `requirements-frozen.txt` lists the pinned pip packages for other platforms. 
-`ENVIRONMENT.txt` records the software and hardware versions of the runs.
-
-One inherited test, `test_init_dense`, already fails in the original upstream code (commit `d975114`) and is deselected; the other 140 tests pass.
-
-## Quick path: reproduce every table, number and figure from the committed raw results (a few minutes)
-
-All raw results are in `results/raw/`, so nothing has to be retrained to check the paper's numbers.
-
-```
-python scripts/fixed_cycles.py            # exhaustive reading-free fixed-cycle baseline (C3)
+python scripts/fixed_cycles.py            # exhaustive reading-free fixed-cycle baseline (C3); seeded, rewrites results/raw/fixed_cycles.csv with identical content (a minute or two)
 python scripts/analyze.py                 # main batch: Table I, Table II, mismatch results (H1-H3)
 python scripts/mechanism.py               # drug-switch analysis (C4)
 python scripts/analyze_ext.py             # extensions E1-E7 (Table III)
@@ -160,6 +101,29 @@ Each run writes to `results/raw/`:
 Mean greedy fitness is the mean fitness over the 20 steps of an episode; lower is better (random policy 0.625, exact optimum 0.052, best reading-free two-drug cycle 0.375). 
 In the scripts' output, `a +- b` means the mean and the half-width of the 95% t-interval over seeds.
 
+## Hyperparameters and seeds
+
+Baselines (the repository's own agent with no delay, and the stale-only agent at delay 2) and the proposed experiment (the history agent at delay 2), one seed each:
+
+```
+python run_experiment.py configs/main/main_repo_d0_s10.json       # baseline 1: repository agent, no delay
+python run_experiment.py configs/main/main_state_d2_s10.json      # baseline 2: stale reading only, delay 2
+python run_experiment.py configs/main/main_history_d2_s10.json    # proposed: stale reading plus drugs since, delay 2
+```
+
+| setting | value |
+|---|---|
+| network (`state`, `history`, `decoy`) | Dense 64 and 28 ReLU units, 15 linear outputs |
+| replay memory, batch size | 10,000 transitions, 100 |
+| discount, optimiser, loss | 0.99, Adam, mean squared error |
+| target network update | every 310 steps |
+| training update interval (`train_freq`) | 1 (the repository default of 100 gives only about 100 updates in 500 episodes) |
+| training | 500 episodes of 20 steps (10,000 environment steps), epsilon-greedy exploration |
+| evaluation | greedy (epsilon = 0), 50 fresh episodes per run |
+| seeds | 10 to 14 at delays 0, 1 and 3; 10 to 17 at delay 2; extension top-ups use 15 to 17 |
+
+All other settings are the inherited defaults in `evodm/` and are stored in each run's `_record.json`.
+
 ## Layout
 
 ```
@@ -177,6 +141,15 @@ EXPERIMENTS.md    how to run the experiments
 REPRODUCTION.md   scaled reproduction of the original paper's results
 CHANGES.md        every change to the inherited code
 ```
+
+## Known limitations
+
+* Simulation only: isogenic populations under strong selection and weak mutation, one empirical landscape family (16 genotypes, 15 drugs), constant known delays.
+* 5 to 8 seeds per condition, no correction for multiple comparisons; the extensions E1 to E8 were designed after looking at the main batch and are exploratory.
+* The best fixed two-drug cycle was found by exhaustive search with full simulator access, so it is not a like-for-like comparison with the learning agents.
+* Re-running the training may give slightly different numbers: the seeds fix the random choices, but TensorFlow on CPU is not guaranteed to be reproducible bit for bit. All tables, numbers and figures are computed from the committed raw results.
+* The training update interval (`train_freq=1`) was chosen from a pilot run on seed 0 (see `REPRODUCTION.md`) and applied to all conditions.
+* One inherited test, `test_init_dense`, fails in the original code and is deselected.
 
 ## Licence
 
